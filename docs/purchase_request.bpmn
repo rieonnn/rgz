@@ -1,0 +1,762 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<bpmn:definitions xmlns:bioc="http://bpmn.io/schema/bpmn/biocolor/1.0" xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_Purchase" targetNamespace="https://example.org/purchase-approval">
+  <bpmn:collaboration id="Collaboration">
+    <bpmn:participant id="Pool_Org" name="Согласование закупок" processRef="Process"/>
+    <bpmn:participant id="Pool_Supplier" name="Поставщик"/>
+    <bpmn:messageFlow id="m01" sourceRef="Send" targetRef="Pool_Supplier" name="заказ"/>
+    <bpmn:messageFlow id="m02" sourceRef="Pool_Supplier" targetRef="Confirm" name="подтверждение"/>
+    <bpmn:messageFlow id="m03" sourceRef="Pool_Supplier" targetRef="Receive" name="товар и документы"/>
+  </bpmn:collaboration>
+  <bpmn:process id="Process" isExecutable="false">
+    <bpmn:laneSet id="Lanes">
+      <bpmn:lane id="Initiator" name="Инициатор">
+        <bpmn:flowNodeRef>Start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Create</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Submit</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Rework</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>CancelSub</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Manager" name="Руководитель">
+        <bpmn:flowNodeRef>Review</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ManagerDecision</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ManagerReturn</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ManagerApprove</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ManagerReject</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>RejectedManager</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Finance" name="Финансовый отдел">
+        <bpmn:flowNodeRef>CheckBudget</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>FinanceDecision</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>FinanceYes</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>FinanceNo</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>FinanceMerge</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="System" name="Система">
+        <bpmn:flowNodeRef>ParallelSplit</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ParallelJoin</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Result</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>RejectedChecks</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Close</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Closed</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Procurement" name="Отдел закупок">
+        <bpmn:flowNodeRef>CheckSupplier</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ProcDecision</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ProcYes</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ProcNo</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ProcMerge</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Send</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Confirm</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Timer</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Receive</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Completed</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Start" name="Возникла потребность в закупке">
+      <bpmn:outgoing>s01</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="Create" name="Создать заявку на закупку">
+      <bpmn:documentation>Действие API: create.</bpmn:documentation>
+      <bpmn:incoming>s01</bpmn:incoming>
+      <bpmn:outgoing>s02</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Submit" name="Отправить заявку на согласование">
+      <bpmn:documentation>Действие API: submit.</bpmn:documentation>
+      <bpmn:incoming>s02</bpmn:incoming>
+      <bpmn:incoming>s08</bpmn:incoming>
+      <bpmn:outgoing>s04</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Rework" name="Доработать заявку">
+      <bpmn:documentation>Изменения передаются при повторном submit.</bpmn:documentation>
+      <bpmn:incoming>s07</bpmn:incoming>
+      <bpmn:outgoing>s08</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Review" name="Рассмотреть заявку">
+      <bpmn:documentation>Руководитель выбирает одно из трёх реализованных действий.</bpmn:documentation>
+      <bpmn:incoming>s04</bpmn:incoming>
+      <bpmn:outgoing>s05</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="ManagerDecision" gatewayDirection="Diverging" name="Решение руководителя?">
+      <bpmn:incoming>s05</bpmn:incoming>
+      <bpmn:outgoing>s06</bpmn:outgoing>
+      <bpmn:outgoing>s09</bpmn:outgoing>
+      <bpmn:outgoing>s11</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="ManagerReturn" name="Вернуть заявку на доработку">
+      <bpmn:documentation>Действие API: return_for_rework.</bpmn:documentation>
+      <bpmn:incoming>s06</bpmn:incoming>
+      <bpmn:outgoing>s07</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="ManagerApprove" name="Согласовать заявку">
+      <bpmn:documentation>Действие API: approve.</bpmn:documentation>
+      <bpmn:incoming>s11</bpmn:incoming>
+      <bpmn:outgoing>s12</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="ManagerReject" name="Отклонить заявку">
+      <bpmn:documentation>Действие API: reject.</bpmn:documentation>
+      <bpmn:incoming>s09</bpmn:incoming>
+      <bpmn:outgoing>s10</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="RejectedManager" name="Заявка отклонена">
+      <bpmn:incoming>s10</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="CheckBudget" name="Проверить бюджет и лимиты">
+      <bpmn:documentation>Проверка и запись решения выполняются при вызове finance_approve или finance_reject.</bpmn:documentation>
+      <bpmn:incoming>f01</bpmn:incoming>
+      <bpmn:outgoing>f02</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="FinanceDecision" gatewayDirection="Diverging" name="Решение финансового отдела?">
+      <bpmn:incoming>f02</bpmn:incoming>
+      <bpmn:outgoing>f03</bpmn:outgoing>
+      <bpmn:outgoing>f04</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="FinanceYes" name="Зафиксировать одобрение бюджета">
+      <bpmn:documentation>Действие API: finance_approve.</bpmn:documentation>
+      <bpmn:incoming>f03</bpmn:incoming>
+      <bpmn:outgoing>f05</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="FinanceNo" name="Зафиксировать отказ по бюджету">
+      <bpmn:documentation>Действие API: finance_reject.</bpmn:documentation>
+      <bpmn:incoming>f04</bpmn:incoming>
+      <bpmn:outgoing>f06</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="FinanceMerge" gatewayDirection="Converging">
+      <bpmn:incoming>f05</bpmn:incoming>
+      <bpmn:incoming>f06</bpmn:incoming>
+      <bpmn:outgoing>f07</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="CheckSupplier" name="Подобрать поставщика и проверить цену">
+      <bpmn:documentation>Проверка и запись решения выполняются при вызове procurement_approve или procurement_reject.</bpmn:documentation>
+      <bpmn:incoming>p01</bpmn:incoming>
+      <bpmn:outgoing>p02</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="ProcDecision" gatewayDirection="Diverging" name="Решение отдела закупок?">
+      <bpmn:incoming>p02</bpmn:incoming>
+      <bpmn:outgoing>p03</bpmn:outgoing>
+      <bpmn:outgoing>p04</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="ProcYes" name="Зафиксировать одобрение закупок">
+      <bpmn:documentation>Действие API: procurement_approve.</bpmn:documentation>
+      <bpmn:incoming>p03</bpmn:incoming>
+      <bpmn:outgoing>p05</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="ProcNo" name="Зафиксировать отказ отдела закупок">
+      <bpmn:documentation>Действие API: procurement_reject.</bpmn:documentation>
+      <bpmn:incoming>p04</bpmn:incoming>
+      <bpmn:outgoing>p06</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="ProcMerge" gatewayDirection="Converging">
+      <bpmn:incoming>p05</bpmn:incoming>
+      <bpmn:incoming>p06</bpmn:incoming>
+      <bpmn:outgoing>p07</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:parallelGateway id="ParallelSplit" gatewayDirection="Diverging">
+      <bpmn:incoming>s12</bpmn:incoming>
+      <bpmn:outgoing>f01</bpmn:outgoing>
+      <bpmn:outgoing>p01</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:parallelGateway id="ParallelJoin" gatewayDirection="Converging">
+      <bpmn:incoming>f07</bpmn:incoming>
+      <bpmn:incoming>p07</bpmn:incoming>
+      <bpmn:outgoing>r01</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:exclusiveGateway id="Result" gatewayDirection="Diverging" name="Результаты проверок?" default="r02">
+      <bpmn:incoming>r01</bpmn:incoming>
+      <bpmn:outgoing>r02</bpmn:outgoing>
+      <bpmn:outgoing>r03</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="RejectedChecks" name="Заявка отклонена">
+      <bpmn:incoming>r02</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sendTask id="Send" name="Направить заказ поставщику">
+      <bpmn:documentation>Действие API: send_order. Учебный API фиксирует отправку, без интеграции с поставщиком.</bpmn:documentation>
+      <bpmn:incoming>r03</bpmn:incoming>
+      <bpmn:outgoing>r04</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:userTask id="Confirm" name="Зафиксировать подтверждение заказа">
+      <bpmn:documentation>Действие API: confirm_order.</bpmn:documentation>
+      <bpmn:incoming>r04</bpmn:incoming>
+      <bpmn:outgoing>r05</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:boundaryEvent id="Timer" attachedToRef="Confirm" cancelActivity="true" name="5 календарных дней">
+      <bpmn:outgoing>r07</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="Timer_def">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">P5D</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:serviceTask id="Close" name="Закрыть заявку по сроку">
+      <bpmn:documentation>Действие API: close_by_timeout. Срабатывание таймера в учебном API моделируется ручным вызовом роли system.</bpmn:documentation>
+      <bpmn:incoming>r07</bpmn:incoming>
+      <bpmn:outgoing>r08</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="Closed" name="Заявка закрыта по сроку">
+      <bpmn:incoming>r08</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="Receive" name="Принять товар и документы">
+      <bpmn:documentation>Действие API: receive_goods.</bpmn:documentation>
+      <bpmn:incoming>r05</bpmn:incoming>
+      <bpmn:outgoing>r06</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="Completed" name="Закупка выполнена">
+      <bpmn:incoming>r06</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:subProcess id="CancelSub" triggeredByEvent="true" name="Отмена заявки">
+      <bpmn:documentation>Доступно только после создания заявки, до достижения конечного статуса.</bpmn:documentation>
+      <bpmn:startEvent id="CancelStart" isInterrupting="true" name="Инициатор запросил отмену">
+        <bpmn:outgoing>c01</bpmn:outgoing>
+        <bpmn:conditionalEventDefinition id="CancelCondition">
+          <bpmn:condition xsi:type="bpmn:tFormalExpression">request_exists and is_nonterminal and cancel_requested_by_initiator</bpmn:condition>
+        </bpmn:conditionalEventDefinition>
+      </bpmn:startEvent>
+      <bpmn:userTask id="Cancel" name="Отменить заявку">
+        <bpmn:documentation>Действие API: cancel, роль initiator.</bpmn:documentation>
+        <bpmn:incoming>c01</bpmn:incoming>
+        <bpmn:outgoing>c02</bpmn:outgoing>
+      </bpmn:userTask>
+      <bpmn:endEvent id="Cancelled" name="Заявка отменена">
+        <bpmn:incoming>c02</bpmn:incoming>
+      </bpmn:endEvent>
+      <bpmn:sequenceFlow id="c01" sourceRef="CancelStart" targetRef="Cancel"/>
+      <bpmn:sequenceFlow id="c02" sourceRef="Cancel" targetRef="Cancelled"/>
+      <bpmn:textAnnotation id="CancelRule">
+        <bpmn:text>Только для неконечных состояний</bpmn:text>
+      </bpmn:textAnnotation>
+      <bpmn:association id="A_CancelRule" sourceRef="Cancel" targetRef="CancelRule" associationDirection="None"/>
+    </bpmn:subProcess>
+    <bpmn:sequenceFlow id="s01" sourceRef="Start" targetRef="Create"/>
+    <bpmn:sequenceFlow id="s02" sourceRef="Create" targetRef="Submit"/>
+    <bpmn:sequenceFlow id="s04" sourceRef="Submit" targetRef="Review"/>
+    <bpmn:sequenceFlow id="s05" sourceRef="Review" targetRef="ManagerDecision"/>
+    <bpmn:sequenceFlow id="s06" sourceRef="ManagerDecision" targetRef="ManagerReturn" name="на доработку">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">decision = 'return_for_rework'</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="s07" sourceRef="ManagerReturn" targetRef="Rework"/>
+    <bpmn:sequenceFlow id="s08" sourceRef="Rework" targetRef="Submit" name="после доработки"/>
+    <bpmn:sequenceFlow id="s09" sourceRef="ManagerDecision" targetRef="ManagerReject" name="отказ">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">decision = 'reject'</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="s10" sourceRef="ManagerReject" targetRef="RejectedManager"/>
+    <bpmn:sequenceFlow id="s11" sourceRef="ManagerDecision" targetRef="ManagerApprove" name="одобрено">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">decision = 'approve'</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="s12" sourceRef="ManagerApprove" targetRef="ParallelSplit"/>
+    <bpmn:sequenceFlow id="f01" sourceRef="ParallelSplit" targetRef="CheckBudget"/>
+    <bpmn:sequenceFlow id="f02" sourceRef="CheckBudget" targetRef="FinanceDecision"/>
+    <bpmn:sequenceFlow id="f03" sourceRef="FinanceDecision" targetRef="FinanceYes" name="одобрено">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">finance_decision = 'approve'</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f04" sourceRef="FinanceDecision" targetRef="FinanceNo" name="отказ">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">finance_decision = 'reject'</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f05" sourceRef="FinanceYes" targetRef="FinanceMerge"/>
+    <bpmn:sequenceFlow id="f06" sourceRef="FinanceNo" targetRef="FinanceMerge"/>
+    <bpmn:sequenceFlow id="f07" sourceRef="FinanceMerge" targetRef="ParallelJoin"/>
+    <bpmn:sequenceFlow id="p01" sourceRef="ParallelSplit" targetRef="CheckSupplier"/>
+    <bpmn:sequenceFlow id="p02" sourceRef="CheckSupplier" targetRef="ProcDecision"/>
+    <bpmn:sequenceFlow id="p03" sourceRef="ProcDecision" targetRef="ProcYes" name="одобрено">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">procurement_decision = 'approve'</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="p04" sourceRef="ProcDecision" targetRef="ProcNo" name="отказ">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">procurement_decision = 'reject'</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="p05" sourceRef="ProcYes" targetRef="ProcMerge"/>
+    <bpmn:sequenceFlow id="p06" sourceRef="ProcNo" targetRef="ProcMerge"/>
+    <bpmn:sequenceFlow id="p07" sourceRef="ProcMerge" targetRef="ParallelJoin"/>
+    <bpmn:sequenceFlow id="r01" sourceRef="ParallelJoin" targetRef="Result"/>
+    <bpmn:sequenceFlow id="r02" sourceRef="Result" targetRef="RejectedChecks" name="есть отказ"/>
+    <bpmn:sequenceFlow id="r03" sourceRef="Result" targetRef="Send" name="обе проверки одобрены">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">finance_result = 'approved' and procurement_result = 'approved'</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="r04" sourceRef="Send" targetRef="Confirm"/>
+    <bpmn:sequenceFlow id="r05" sourceRef="Confirm" targetRef="Receive"/>
+    <bpmn:sequenceFlow id="r06" sourceRef="Receive" targetRef="Completed"/>
+    <bpmn:sequenceFlow id="r07" sourceRef="Timer" targetRef="Close"/>
+    <bpmn:sequenceFlow id="r08" sourceRef="Close" targetRef="Closed"/>
+    <bpmn:dataObject id="RequestData_definition" name="Заявка"/>
+    <bpmn:dataObjectReference id="RequestData" name="Заявка" dataObjectRef="RequestData_definition"/>
+    <bpmn:dataObject id="ManagerData_definition" name="Решение руководителя (запись истории)"/>
+    <bpmn:dataObjectReference id="ManagerData" name="Решение руководителя (запись истории)" dataObjectRef="ManagerData_definition"/>
+    <bpmn:dataObject id="BudgetData_definition" name="Лимит бюджета"/>
+    <bpmn:dataObjectReference id="BudgetData" name="Лимит бюджета" dataObjectRef="BudgetData_definition"/>
+    <bpmn:dataObject id="SupplierData_definition" name="Сведения о поставщике и цене"/>
+    <bpmn:dataObjectReference id="SupplierData" name="Сведения о поставщике и цене" dataObjectRef="SupplierData_definition"/>
+    <bpmn:textAnnotation id="SubmitRule">
+      <bpmn:text>Сумма &gt; 0,
+дата поставки ≥ сегодня</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="A_SubmitRule" sourceRef="Submit" targetRef="SubmitRule" associationDirection="None"/>
+    <bpmn:textAnnotation id="BudgetRule">
+      <bpmn:text>Одобрение: лимит задан,
+сумма заявки ≤ лимита</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="A_BudgetRule" sourceRef="CheckBudget" targetRef="BudgetRule" associationDirection="None"/>
+    <bpmn:textAnnotation id="SupplierRule">
+      <bpmn:text>Одобрение: поставщик
+и цена указаны;
+цена ≤ суммы заявки</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="A_SupplierRule" sourceRef="CheckSupplier" targetRef="SupplierRule" associationDirection="None"/>
+    <bpmn:textAnnotation id="JoinRule">
+      <bpmn:text>Результаты обеих
+проверок внесены</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="A_JoinRule" sourceRef="ParallelJoin" targetRef="JoinRule" associationDirection="None"/>
+    <bpmn:association id="A_RequestData" sourceRef="Create" targetRef="RequestData" associationDirection="None"/>
+    <bpmn:association id="A_ManagerData" sourceRef="ManagerApprove" targetRef="ManagerData" associationDirection="None"/>
+    <bpmn:association id="A_BudgetData" sourceRef="CheckBudget" targetRef="BudgetData" associationDirection="None"/>
+    <bpmn:association id="A_SupplierData" sourceRef="CheckSupplier" targetRef="SupplierData" associationDirection="None"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram">
+    <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration">
+      <bpmndi:BPMNShape id="Pool_Org_di" bpmnElement="Pool_Org" isHorizontal="true">
+        <dc:Bounds x="25" y="35" width="3025" height="1265"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Pool_Supplier_di" bpmnElement="Pool_Supplier" isHorizontal="true">
+        <dc:Bounds x="25" y="1360" width="3025" height="56"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Initiator_di" bpmnElement="Initiator" isHorizontal="true">
+        <dc:Bounds x="61" y="35" width="2989" height="225"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Manager_di" bpmnElement="Manager" isHorizontal="true">
+        <dc:Bounds x="61" y="260" width="2989" height="300"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Finance_di" bpmnElement="Finance" isHorizontal="true">
+        <dc:Bounds x="61" y="560" width="2989" height="230"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="System_di" bpmnElement="System" isHorizontal="true">
+        <dc:Bounds x="61" y="790" width="2989" height="200"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Procurement_di" bpmnElement="Procurement" isHorizontal="true">
+        <dc:Bounds x="61" y="990" width="2989" height="310"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Start_di" bpmnElement="Start" bioc:stroke="#45883a">
+        <dc:Bounds x="97" y="117" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="102.15" y="171.0" width="95.69999999999999" height="54"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Create_di" bpmnElement="Create">
+        <dc:Bounds x="180" y="98" width="164" height="74"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Submit_di" bpmnElement="Submit">
+        <dc:Bounds x="480" y="98" width="185" height="74"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Rework_di" bpmnElement="Rework">
+        <dc:Bounds x="985" y="105" width="180" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Review_di" bpmnElement="Review">
+        <dc:Bounds x="680" y="353" width="170" height="74"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ManagerDecision_di" bpmnElement="ManagerDecision" isMarkerVisible="true">
+        <dc:Bounds x="885" y="365" width="50" height="50"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="718.65" y="429.0" width="182.7" height="18"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ManagerReturn_di" bpmnElement="ManagerReturn">
+        <dc:Bounds x="985" y="277" width="180" height="60"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ManagerApprove_di" bpmnElement="ManagerApprove">
+        <dc:Bounds x="1025" y="353" width="180" height="74"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ManagerReject_di" bpmnElement="ManagerReject">
+        <dc:Bounds x="700" y="451" width="180" height="68"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="RejectedManager_di" bpmnElement="RejectedManager" bioc:stroke="#df363c">
+        <dc:Bounds x="617" y="467" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="565.4" y="519.0" width="139.2" height="18"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="CheckBudget_di" bpmnElement="CheckBudget">
+        <dc:Bounds x="1370" y="638" width="170" height="74"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="FinanceDecision_di" bpmnElement="FinanceDecision" isMarkerVisible="true">
+        <dc:Bounds x="1580" y="650" width="50" height="50"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1699.35" y="657.0" width="165.29999999999998" height="36"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="FinanceYes_di" bpmnElement="FinanceYes">
+        <dc:Bounds x="1690" y="578" width="185" height="64"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="FinanceNo_di" bpmnElement="FinanceNo">
+        <dc:Bounds x="1690" y="710" width="185" height="68"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="FinanceMerge_di" bpmnElement="FinanceMerge" isMarkerVisible="true">
+        <dc:Bounds x="1915" y="650" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="CheckSupplier_di" bpmnElement="CheckSupplier">
+        <dc:Bounds x="1370" y="1078" width="170" height="74"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ProcDecision_di" bpmnElement="ProcDecision" isMarkerVisible="true">
+        <dc:Bounds x="1580" y="1090" width="50" height="50"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1721.1" y="1097.0" width="121.79999999999998" height="36"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ProcYes_di" bpmnElement="ProcYes">
+        <dc:Bounds x="1690" y="1008" width="185" height="64"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ProcNo_di" bpmnElement="ProcNo">
+        <dc:Bounds x="1690" y="1158" width="185" height="64"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ProcMerge_di" bpmnElement="ProcMerge" isMarkerVisible="true">
+        <dc:Bounds x="1915" y="1090" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ParallelSplit_di" bpmnElement="ParallelSplit">
+        <dc:Bounds x="1245" y="865" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ParallelJoin_di" bpmnElement="ParallelJoin">
+        <dc:Bounds x="1980" y="865" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Result_di" bpmnElement="Result" isMarkerVisible="true">
+        <dc:Bounds x="2105" y="865" width="50" height="50"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2043.0" y="837.0" width="174.0" height="18"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="RejectedChecks_di" bpmnElement="RejectedChecks" bioc:stroke="#df363c">
+        <dc:Bounds x="2247" y="872" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2195.4" y="923.0" width="139.2" height="18"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Send_di" bpmnElement="Send">
+        <dc:Bounds x="2200" y="1078" width="170" height="74"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Confirm_di" bpmnElement="Confirm">
+        <dc:Bounds x="2420" y="1078" width="180" height="74"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Timer_di" bpmnElement="Timer">
+        <dc:Bounds x="2492" y="1060" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2361.7" y="1032.0" width="156.6" height="18"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Close_di" bpmnElement="Close">
+        <dc:Bounds x="2430" y="850" width="170" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Closed_di" bpmnElement="Closed" bioc:stroke="#df363c">
+        <dc:Bounds x="2652" y="872" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2609.1" y="921.0" width="121.79999999999998" height="36"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Receive_di" bpmnElement="Receive">
+        <dc:Bounds x="2660" y="1078" width="170" height="74"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Completed_di" bpmnElement="Completed" bioc:stroke="#df363c">
+        <dc:Bounds x="2902" y="1097" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2846.05" y="1152.0" width="147.89999999999998" height="18"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="CancelSub_di" bpmnElement="CancelSub" isExpanded="true">
+        <dc:Bounds x="2140" y="58" width="800" height="181"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="CancelStart_di" bpmnElement="CancelStart" bioc:stroke="#45883a">
+        <dc:Bounds x="2207" y="123" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2146.7" y="171.0" width="156.6" height="36"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Cancel_di" bpmnElement="Cancel">
+        <dc:Bounds x="2430" y="104" width="180" height="74"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Cancelled_di" bpmnElement="Cancelled" bioc:stroke="#df363c">
+        <dc:Bounds x="2762" y="123" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2714.75" y="180.0" width="130.5" height="18"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="SubmitRule_di" bpmnElement="SubmitRule">
+        <dc:Bounds x="480" y="191" width="245" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BudgetRule_di" bpmnElement="BudgetRule">
+        <dc:Bounds x="1370" y="574" width="198" height="49"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="SupplierRule_di" bpmnElement="SupplierRule">
+        <dc:Bounds x="1350" y="994" width="236" height="60"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="CancelRule_di" bpmnElement="CancelRule">
+        <dc:Bounds x="2400" y="190" width="235" height="32"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="JoinRule_di" bpmnElement="JoinRule">
+        <dc:Bounds x="1735" y="820" width="190" height="45"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="RequestData_di" bpmnElement="RequestData">
+        <dc:Bounds x="247" y="193" width="30" height="40"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="235.9" y="236.0" width="52.199999999999996" height="18"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ManagerData_di" bpmnElement="ManagerData">
+        <dc:Bounds x="1370" y="345" width="30" height="40"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1298.0" y="382.0" width="174.0" height="36"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BudgetData_di" bpmnElement="BudgetData">
+        <dc:Bounds x="1440" y="735" width="30" height="40"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1398.45" y="769.0" width="113.1" height="18"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="SupplierData_di" bpmnElement="SupplierData">
+        <dc:Bounds x="1440" y="1215" width="30" height="40"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1363.65" y="1257.0" width="182.7" height="36"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="s01_di" bpmnElement="s01">
+        <di:waypoint x="133" y="135"/>
+        <di:waypoint x="180" y="135"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="s02_di" bpmnElement="s02">
+        <di:waypoint x="344" y="135"/>
+        <di:waypoint x="480" y="135"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="s04_di" bpmnElement="s04">
+        <di:waypoint x="665" y="135"/>
+        <di:waypoint x="765" y="135"/>
+        <di:waypoint x="765" y="353"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="s05_di" bpmnElement="s05">
+        <di:waypoint x="850" y="390"/>
+        <di:waypoint x="885" y="390"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="s06_di" bpmnElement="s06">
+        <di:waypoint x="910" y="365"/>
+        <di:waypoint x="910" y="307"/>
+        <di:waypoint x="985" y="307"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="892.8" y="280.0" width="104.39999999999999" height="18"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="s07_di" bpmnElement="s07">
+        <di:waypoint x="1075" y="277"/>
+        <di:waypoint x="1075" y="185"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="s08_di" bpmnElement="s08">
+        <di:waypoint x="1075" y="105"/>
+        <di:waypoint x="1075" y="55"/>
+        <di:waypoint x="572.5" y="55"/>
+        <di:waypoint x="572.5" y="98"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="669.75" y="36.0" width="130.5" height="18"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="s09_di" bpmnElement="s09">
+        <di:waypoint x="910" y="415"/>
+        <di:waypoint x="910" y="485"/>
+        <di:waypoint x="880" y="485"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="918.25" y="453.0" width="43.5" height="18"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="s10_di" bpmnElement="s10">
+        <di:waypoint x="700" y="485"/>
+        <di:waypoint x="653" y="485"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="s11_di" bpmnElement="s11">
+        <di:waypoint x="935" y="390"/>
+        <di:waypoint x="1025" y="390"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="943.2" y="365.0" width="69.6" height="18"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="s12_di" bpmnElement="s12">
+        <di:waypoint x="1205" y="390"/>
+        <di:waypoint x="1230" y="390"/>
+        <di:waypoint x="1230" y="890"/>
+        <di:waypoint x="1245" y="890"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f01_di" bpmnElement="f01">
+        <di:waypoint x="1270" y="865"/>
+        <di:waypoint x="1270" y="675"/>
+        <di:waypoint x="1370" y="675"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f02_di" bpmnElement="f02">
+        <di:waypoint x="1540" y="675"/>
+        <di:waypoint x="1580" y="675"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f03_di" bpmnElement="f03">
+        <di:waypoint x="1605" y="650"/>
+        <di:waypoint x="1605" y="610"/>
+        <di:waypoint x="1690" y="610"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1615.2" y="587.0" width="69.6" height="18"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f04_di" bpmnElement="f04">
+        <di:waypoint x="1605" y="700"/>
+        <di:waypoint x="1605" y="744"/>
+        <di:waypoint x="1690" y="744"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1628.25" y="721.0" width="43.5" height="18"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f05_di" bpmnElement="f05">
+        <di:waypoint x="1875" y="610"/>
+        <di:waypoint x="1940" y="610"/>
+        <di:waypoint x="1940" y="650"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f06_di" bpmnElement="f06">
+        <di:waypoint x="1875" y="744"/>
+        <di:waypoint x="1940" y="744"/>
+        <di:waypoint x="1940" y="700"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f07_di" bpmnElement="f07">
+        <di:waypoint x="1965" y="675"/>
+        <di:waypoint x="2005" y="675"/>
+        <di:waypoint x="2005" y="865"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="p01_di" bpmnElement="p01">
+        <di:waypoint x="1270" y="915"/>
+        <di:waypoint x="1270" y="1115"/>
+        <di:waypoint x="1370" y="1115"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="p02_di" bpmnElement="p02">
+        <di:waypoint x="1540" y="1115"/>
+        <di:waypoint x="1580" y="1115"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="p03_di" bpmnElement="p03">
+        <di:waypoint x="1605" y="1090"/>
+        <di:waypoint x="1605" y="1040"/>
+        <di:waypoint x="1690" y="1040"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1615.2" y="1017.0" width="69.6" height="18"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="p04_di" bpmnElement="p04">
+        <di:waypoint x="1605" y="1140"/>
+        <di:waypoint x="1605" y="1190"/>
+        <di:waypoint x="1690" y="1190"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1628.25" y="1167.0" width="43.5" height="18"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="p05_di" bpmnElement="p05">
+        <di:waypoint x="1875" y="1040"/>
+        <di:waypoint x="1940" y="1040"/>
+        <di:waypoint x="1940" y="1090"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="p06_di" bpmnElement="p06">
+        <di:waypoint x="1875" y="1190"/>
+        <di:waypoint x="1940" y="1190"/>
+        <di:waypoint x="1940" y="1140"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="p07_di" bpmnElement="p07">
+        <di:waypoint x="1965" y="1115"/>
+        <di:waypoint x="2005" y="1115"/>
+        <di:waypoint x="2005" y="915"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="r01_di" bpmnElement="r01">
+        <di:waypoint x="2030" y="890"/>
+        <di:waypoint x="2105" y="890"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="r02_di" bpmnElement="r02">
+        <di:waypoint x="2155" y="890"/>
+        <di:waypoint x="2247" y="890"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2156.5" y="864.0" width="87.0" height="18"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="r03_di" bpmnElement="r03">
+        <di:waypoint x="2130" y="915"/>
+        <di:waypoint x="2130" y="1115"/>
+        <di:waypoint x="2200" y="1115"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2022.8" y="1001.0" width="104.39999999999999" height="36"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="r04_di" bpmnElement="r04">
+        <di:waypoint x="2370" y="1115"/>
+        <di:waypoint x="2420" y="1115"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="r05_di" bpmnElement="r05">
+        <di:waypoint x="2600" y="1115"/>
+        <di:waypoint x="2660" y="1115"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="r06_di" bpmnElement="r06">
+        <di:waypoint x="2830" y="1115"/>
+        <di:waypoint x="2902" y="1115"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="r07_di" bpmnElement="r07">
+        <di:waypoint x="2510" y="1060"/>
+        <di:waypoint x="2510" y="930"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="r08_di" bpmnElement="r08">
+        <di:waypoint x="2600" y="890"/>
+        <di:waypoint x="2652" y="890"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="c01_di" bpmnElement="c01">
+        <di:waypoint x="2243" y="141"/>
+        <di:waypoint x="2430" y="141"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="c02_di" bpmnElement="c02">
+        <di:waypoint x="2610" y="141"/>
+        <di:waypoint x="2762" y="141"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="m01_di" bpmnElement="m01">
+        <di:waypoint x="2285" y="1152"/>
+        <di:waypoint x="2285" y="1360"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2301.25" y="1316.0" width="43.5" height="18"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="m02_di" bpmnElement="m02">
+        <di:waypoint x="2510" y="1360"/>
+        <di:waypoint x="2510" y="1152"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2513.45" y="1316.0" width="113.1" height="18"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="m03_di" bpmnElement="m03">
+        <di:waypoint x="2745" y="1360"/>
+        <di:waypoint x="2745" y="1152"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2751.05" y="1316.0" width="147.89999999999998" height="18"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="A_SubmitRule_di" bpmnElement="A_SubmitRule">
+        <di:waypoint x="570" y="172"/>
+        <di:waypoint x="570" y="191"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="A_BudgetRule_di" bpmnElement="A_BudgetRule">
+        <di:waypoint x="1450" y="638"/>
+        <di:waypoint x="1450" y="623"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="A_SupplierRule_di" bpmnElement="A_SupplierRule">
+        <di:waypoint x="1450" y="1078"/>
+        <di:waypoint x="1450" y="1054"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="A_CancelRule_di" bpmnElement="A_CancelRule">
+        <di:waypoint x="2520" y="178"/>
+        <di:waypoint x="2520" y="190"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="A_JoinRule_di" bpmnElement="A_JoinRule">
+        <di:waypoint x="1980" y="890"/>
+        <di:waypoint x="1830" y="890"/>
+        <di:waypoint x="1830" y="865"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="A_RequestData_di" bpmnElement="A_RequestData">
+        <di:waypoint x="262" y="172"/>
+        <di:waypoint x="262" y="193"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="A_ManagerData_di" bpmnElement="A_ManagerData">
+        <di:waypoint x="1205" y="373"/>
+        <di:waypoint x="1370" y="373"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="A_BudgetData_di" bpmnElement="A_BudgetData">
+        <di:waypoint x="1455" y="712"/>
+        <di:waypoint x="1455" y="735"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="A_SupplierData_di" bpmnElement="A_SupplierData">
+        <di:waypoint x="1455" y="1152"/>
+        <di:waypoint x="1455" y="1215"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
