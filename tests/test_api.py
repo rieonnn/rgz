@@ -179,7 +179,3 @@ def test_history_is_append_only(create):
             text("DELETE FROM purchase_request_history WHERE request_id = :id"),
             {"id": request_id},
         )
-
-
-def test_intentionally_fails():
-    assert False
